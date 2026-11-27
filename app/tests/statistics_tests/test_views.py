@@ -3,6 +3,7 @@ import uuid
 import pytest
 from django.core.cache import cache
 
+from tests.evaluation_tests.factories import BatchJobFactory
 from tests.factories import UserFactory
 from tests.utils import get_view_for_user
 
@@ -27,3 +28,24 @@ def test_get_statistics(client, settings):
 
     stats = cache.get(settings.STATISTICS_SITE_CACHE_KEY)
     assert [*stats["countries"]] == [("NL", 3)]
+
+
+@pytest.mark.django_db
+def test_statistics_this_month_batch_jobs_cost(client, settings):
+    settings.STATISTICS_SITE_CACHE_KEY = f"tests/statistics/{uuid.uuid4()}"
+
+    staff_user = UserFactory(is_staff=True)
+    batch_job = BatchJobFactory(time_limit=10)
+    batch_job.utilization.compute_cost_euro_millicents = 123_456
+    batch_job.utilization.save()
+
+    response = get_view_for_user(
+        client=client, viewname="statistics:detail", user=staff_user
+    )
+    assert response.status_code == 200
+
+    stats = cache.get(settings.STATISTICS_SITE_CACHE_KEY)
+    assert stats["this_month_jobs"]["batch_jobs"] == {
+        "compute_cost_euro_millicents__sum": 123_456
+    }
+    assert "€&nbsp;1.23" in response.rendered_content

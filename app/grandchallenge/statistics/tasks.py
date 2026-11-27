@@ -164,7 +164,7 @@ def update_site_statistics_cache():
             ).aggregate(Sum("compute_cost_euro_millicents")),
             "batch_jobs": BatchJobUtilization.objects.filter(
                 created__month=now().month, created__year=now().year
-            ),
+            ).aggregate(Sum("compute_cost_euro_millicents")),
         },
     }
 
